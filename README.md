@@ -1,9 +1,9 @@
 # krr‑read
 
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/samyalderson/krr-read)  
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/samyalderson/krr-read/ci.yml?branch=main)  
-![License](https://img.shields.io/github/license/samyalderson/krr-read)  
-![npm version](https://img.shields.io/npm/v/krr-read)  
+![GitHub release (latest by date)](https://img.shields.io/github/v/release/samyalderson/krr-read)
+![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/samyalderson/krr-read/ci.yml?branch=main)
+![License](https://img.shields.io/github/license/samyalderson/krr-read)
+![npm version](https://img.shields.io/npm/v/krr-read)
 ![Stars](https://img.shields.io/github/stars/samyalderson/krr-read?style=social)
 
 > **krr‑read** – A lightweight, high‑performance library for reading and processing KRR (Key‑Response‑Record) files. It provides a clean API, extensive documentation, and ready‑to‑use examples that make integration effortless.
@@ -23,7 +23,6 @@
 - [Testing](#testing)
 - [Contributing](#contributing)
 - [License](#license)
-- [Contact & Support](#contact--support)
 
 ---
 
@@ -201,13 +200,13 @@ The test suite uses **Jest** with TypeScript support and includes fixtures for v
 We welcome contributions! Please follow these steps:
 
 1. **Fork** the repository.
-2. **Create a branch** for your feature or bug‑fix:  
+2. **Create a branch** for your feature or bug‑fix:
    `git checkout -b feature/awesome-feature`
 3. **Write tests** for your changes. The project maintains > 90 % coverage.
-4. **Run the linting and tests** locally:  
+4. **Run the linting and tests** locally:
    `npm run lint && npm test`
 5. **Commit** with a clear message and **push** to your fork.
-6. **Open a Pull Request** against `main`.  
+6. **Open a Pull Request** against `main`.
    Include a description of the problem solved, the approach taken, and any relevant screenshots or benchmark results.
 
 ### Code style
@@ -221,29 +220,6 @@ We welcome contributions! Please follow these steps:
 - Use the GitHub **Issues** tab.
 - Include the version of `krr-read`, Node.js version, and a minimal reproducible example.
 
----
-
 ## License
 
-Distributed under the **MIT License**. See `LICENSE` for full text.
-
-```
-MIT License
-
-Copyright (c) 2026 Samy Alderson
-
-Permission is hereby granted, free of charge, to any person obtaining a copy...
-```
-
----
-
-## Contact & Support
-
-- **Author:** Samy Alderson – [GitHub](https://github.com/samyalderson)  
-- **Email:** samy.alderson@example.com  
-- **Documentation:** https://github.com/samyalderson/krr-read/wiki  
-- **Chat:** Join the discussion on the repository's **Discussions** tab for feature ideas and help.
-
---- 
-
-*Happy reading!*
+MIT — see [LICENSE](LICENSE).
