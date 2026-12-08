@@ -1,102 +1,126 @@
-#include <stdbool.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include "ringbuf.h"
 
-#include "config.h"
+/* A buffer is usable only when it owns storage and has room for at least one byte. */
+static bool krr_ringbuf_ready(const struct krr_ringbuf *rb)
+{
+    return rb != NULL && rb->data != NULL && rb->capacity > 0u;
+}
 
-#define RINGBUF_SIZE (config.RINGBUF_SIZE)
+void krr_ringbuf_init(struct krr_ringbuf *rb, char *storage, size_t capacity)
+{
+    if (rb == NULL) {
+        return;
+    }
+    rb->head = 0u;
+    rb->tail = 0u;
+    rb->len = 0u;
+    if (storage == NULL || capacity == 0u) {
+        rb->data = NULL;
+        rb->capacity = 0u;
+        return;
+    }
+    rb->data = storage;
+    rb->capacity = capacity;
+}
 
-struct ringbuf {
-    char data[RINGBUF_SIZE];
-    uint32_t head;
-    uint32_t tail;
-};
+size_t krr_ringbuf_capacity(const struct krr_ringbuf *rb)
+{
+    return krr_ringbuf_ready(rb) ? rb->capacity : 0u;
+}
 
-bool ringbuf_init(struct ringbuf *buf) {
-    if (buf == NULL) {
+size_t krr_ringbuf_len(const struct krr_ringbuf *rb)
+{
+    return krr_ringbuf_ready(rb) ? rb->len : 0u;
+}
+
+bool krr_ringbuf_is_empty(const struct krr_ringbuf *rb)
+{
+    return !krr_ringbuf_ready(rb) || rb->len == 0u;
+}
+
+bool krr_ringbuf_is_full(const struct krr_ringbuf *rb)
+{
+    return krr_ringbuf_ready(rb) && rb->len == rb->capacity;
+}
+
+bool krr_ringbuf_put(struct krr_ringbuf *rb, char byte)
+{
+    if (!krr_ringbuf_ready(rb) || rb->len == rb->capacity) {
         return false;
     }
-    buf->head = 0;
-    buf->tail = 0;
+    rb->data[rb->head] = byte;
+    rb->head = (rb->head + 1u) % rb->capacity;
+    rb->len += 1u;
     return true;
 }
 
-size_t ringbuf_len(struct ringbuf *buf) {
-    if (buf == NULL) {
-        return 0;
+size_t krr_ringbuf_write(struct krr_ringbuf *rb, const char *src, size_t count)
+{
+    size_t written = 0u;
+
+    if (!krr_ringbuf_ready(rb) || src == NULL) {
+        return 0u;
     }
-    if (buf->head >= buf->tail) {
-        return RINGBUF_SIZE - buf->tail + buf->head;
-    } else {
-        return buf->head - buf->tail;
+    while (written < count && rb->len < rb->capacity) {
+        rb->data[rb->head] = src[written];
+        rb->head = (rb->head + 1u) % rb->capacity;
+        rb->len += 1u;
+        written += 1u;
     }
+    return written;
 }
 
-size_t ringbuf_capacity(struct ringbuf *buf) {
-    return RINGBUF_SIZE;
-}
-
-bool ringbuf_is_empty(struct ringbuf *buf) {
-    return (buf->head == buf->tail);
-}
-
-bool ringbuf_is_full(struct ringbuf *buf) {
-    return ((buf->head + 1) % RINGBUF_SIZE == buf->tail);
-}
-
-bool ringbuf_put(struct ringbuf *buf, char c) {
-    if (buf == NULL || ringbuf_is_full(buf)) {
+bool krr_ringbuf_get(struct krr_ringbuf *rb, char *byte)
+{
+    if (!krr_ringbuf_ready(rb) || rb->len == 0u || byte == NULL) {
         return false;
     }
-    buf->data[buf->head] = c;
-    buf->head = (buf->head + 1) % RINGBUF_SIZE;
+    *byte = rb->data[rb->tail];
+    rb->tail = (rb->tail + 1u) % rb->capacity;
+    rb->len -= 1u;
     return true;
 }
 
-bool ringbuf_get(struct ringbuf *buf, char *c) {
-    if (buf == NULL || ringbuf_is_empty(buf)) {
-        return false;
+size_t krr_ringbuf_read(struct krr_ringbuf *rb, char *dst, size_t count)
+{
+    size_t copied = 0u;
+
+    if (!krr_ringbuf_ready(rb) || dst == NULL) {
+        return 0u;
     }
-    *c = buf->data[buf->tail];
-    buf->tail = (buf->tail + 1) % RINGBUF_SIZE;
-    return true;
+    while (copied < count && rb->len > 0u) {
+        dst[copied] = rb->data[rb->tail];
+        rb->tail = (rb->tail + 1u) % rb->capacity;
+        rb->len -= 1u;
+        copied += 1u;
+    }
+    return copied;
 }
 
-const char *ringbuf_strerror(int err) {
-    switch (err) {
-        case 0:
-            return "Success";
-        case -1:
-            return "Invalid ring buffer pointer";
-        case -2:
-            return "Ring buffer is full";
-        case -3:
-            return "Ring buffer is empty";
-        default:
-            return "Unknown error";
+void krr_ringbuf_clear(struct krr_ringbuf *rb)
+{
+    if (!krr_ringbuf_ready(rb)) {
+        return;
     }
+    rb->head = 0u;
+    rb->tail = 0u;
+    rb->len = 0u;
 }
 
-int main() {
-    struct ringbuf buf;
-    if (!ringbuf_init(&buf)) {
-        printf("Failed to initialize ring buffer\n");
-        return 1;
+const char *krr_ringbuf_strerror(int code)
+{
+    switch (code) {
+    case KRR_RINGBUF_OK:
+        return "success";
+    case KRR_RINGBUF_ERR_ARG:
+        return "invalid argument";
+    case KRR_RINGBUF_ERR_FULL:
+        return "ring buffer is full";
+    case KRR_RINGBUF_ERR_EMPTY:
+        return "ring buffer is empty";
+    case KRR_RINGBUF_ERR_CAPACITY:
+        return "invalid ring buffer capacity";
+    default:
+        return "unknown ring buffer error";
     }
-    for (int i = 0; i < 10; i++) {
-        if (!ringbuf_put(&buf, 'a' + i)) {
-            printf("Failed to put byte into ring buffer\n");
-            return 1;
-        }
-    }
-    for (int i = 0; i < 10; i++) {
-        char c;
-        if (!ringbuf_get(&buf, &c)) {
-            printf("Failed to get byte from ring buffer\n");
-            return 1;
-        }
-        printf("%c\n", c);
-    }
-    return 0;
 }

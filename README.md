@@ -1,225 +1,99 @@
-# krr‑read
+# krr-read
 
-![GitHub release (latest by date)](https://img.shields.io/github/v/release/samyalderson/krr-read)
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/samyalderson/krr-read/ci.yml?branch=main)
-![License](https://img.shields.io/github/license/samyalderson/krr-read)
-![npm version](https://img.shields.io/npm/v/krr-read)
-![Stars](https://img.shields.io/github/stars/samyalderson/krr-read?style=social)
+[![CI](https://github.com/SamyAlderson/krr-read/actions/workflows/ci.yml/badge.svg)](https://github.com/SamyAlderson/krr-read/actions/workflows/ci.yml)
 
-> **krr‑read** – A lightweight, high‑performance library for reading and processing KRR (Key‑Response‑Record) files. It provides a clean API, extensive documentation, and ready‑to‑use examples that make integration effortless.
+A small C99 tool that streams a file through a fixed-size ring buffer and
+writes the bytes to standard output unchanged.
 
----
+It exists to make the ring buffer observable: the same data goes in and comes
+out, but it travels through a buffer that keeps wrapping when the input is
+larger than the capacity. Nothing is translated, encoded or trimmed.
 
-## Table of Contents
+## Build
 
-- [Features](#features)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Usage](#usage)
-  - [Reading a file](#reading-a-file)
-  - [Streaming mode](#streaming-mode)
-  - [Custom parsers](#custom-parsers)
-- [Architecture Overview](#architecture-overview)
-- [Testing](#testing)
-- [Contributing](#contributing)
-- [License](#license)
+Requires a C99 compiler and `make`. No external libraries.
 
----
-
-## Features
-
-- **Improved documentation** – Comprehensive API reference, guides, and FAQ.
-- **Better examples** – Ready‑to‑run snippets covering common scenarios.
-- **Clear usage** – Intuitive, chainable API with TypeScript typings.
-- **Streaming support** – Process massive KRR files without loading them fully into memory.
-- **Extensible parser** – Plug‑in custom field parsers or validators.
-- **Zero‑dependency core** – Only optional utilities pull in external packages.
-
----
-
-## Installation
-
-### npm / yarn
-
-```bash
-# npm
-npm install krr-read
-
-# yarn
-yarn add krr-read
+```sh
+make
 ```
 
-### pnpm
-
-```bash
-pnpm add krr-read
-```
-
-### From source
-
-```bash
-git clone https://github.com/samyalderson/krr-read.git
-cd krr-read
-npm install
-npm run build
-```
-
-> The library is published as an ES module (ESM) and also provides a CommonJS entry point for legacy environments.
-
----
-
-## Quick Start
-
-```ts
-import { KrrReader } from 'krr-read';
-
-(async () => {
-  const reader = new KrrReader('samples/example.krr');
-  const records = await reader.readAll();
-
-  console.log('First record:', records[0]);
-})();
-```
-
-Run the example directly:
-
-```bash
-node examples/basic.js
-```
-
----
+The binary lands in `bin/krr-read`.
 
 ## Usage
 
-### Reading a file
-
-```ts
-import { KrrReader } from 'krr-read';
-
-const reader = new KrrReader('path/to/file.krr');
-
-reader.readAll()
-  .then(records => {
-    records.forEach(r => console.log(r.key, r.response));
-  })
-  .catch(err => console.error('Failed to read KRR file:', err));
+```sh
+bin/krr-read FILE
+bin/krr-read -s SIZE FILE
 ```
 
-### Streaming mode
+| Option | Meaning |
+|--------|---------|
+| `-s SIZE` | Ring buffer capacity in bytes. Default `1024` (see `config.h`). |
+| `-h`, `--help` | Print usage and exit. |
+| `--` | End of options; the next argument is the file path. |
 
-For large files you can stream records one‑by‑one:
+Examples:
 
-```ts
-import { KrrReader } from 'krr-read';
+```sh
+# Default capacity, output to stdout.
+bin/krr-read tests/sample.txt
 
-const reader = new KrrReader('big-data.krr');
+# Force wraparound: 7 bytes of ring for a larger file.
+bin/krr-read -s 7 tests/sample.txt > copy.txt
 
-for await (const record of reader.stream()) {
-  // Process each record as it arrives
-  console.log(record);
-}
+# A one-byte ring is legal, if slow.
+bin/krr-read -s 1 big.log > /dev/null
 ```
 
-### Custom parsers
+The output is byte-identical to the input, so `cmp` should be silent:
 
-If your KRR files contain non‑standard fields you can inject a custom parser:
-
-```ts
-import { KrrReader, type FieldParser } from 'krr-read';
-
-const dateParser: FieldParser<Date> = (raw) => new Date(raw);
-
-const reader = new KrrReader('custom.krr', {
-  parsers: {
-    timestamp: dateParser,
-  },
-});
-
-const records = await reader.readAll();
-console.log(records[0].timestamp instanceof Date); // true
+```sh
+bin/krr-read -s 7 tests/sample.txt | cmp - tests/sample.txt
 ```
 
----
+## Exit codes
 
-## Architecture Overview
+| Code | Meaning |
+|------|---------|
+| `0` | Success. |
+| `1` | Usage error, unreadable input, or a write failure on stdout. |
+| `2` | Invalid `-s` value (zero, non-digit, overflow) or unknown option. |
+
+## Layout
 
 ```
-krr-read/
-├─ src/
-│  ├─ core/
-│  │   ├─ KrrReader.ts      # Main entry point, orchestrates file handling
-│  │   ├─ Record.ts         # Record model + validation utilities
-│  │   └─ StreamEngine.ts   # Implements async iterator for streaming
-│  ├─ parsers/
-│  │   ├─ defaultParsers.ts # Built‑in parsers (string, number, boolean, …)
-│  │   └─ index.ts
-│  ├─ utils/
-│  │   ├─ fileHelpers.ts    # Buffering, line detection, charset handling
-│  │   └─ logger.ts
-│  └─ index.ts              # Public API export
-├─ test/
-│  ├─ unit/
-│  └─ integration/
-├─ examples/
-│  ├─ basic.js
-│  └─ streaming.js
-├─ docs/
-│  └─ API.md
-├─ package.json
-└─ tsconfig.json
+config.h              default ring capacity (KRR_RINGBUF_SIZE)
+src/ringbuf.h         ring buffer struct, error codes, API
+src/ringbuf.c         no-allocation ring implementation
+src/utils.h/.c        diagnostics and size parsing
+src/main.c            CLI: argument parsing, read/write pump
+tests/test_ringbuf.c  unit checks (wrap, full, empty, NULL safety)
+tests/test_cli.sh     end-to-end checks on the binary
+tests/sample.txt      input used by the CLI checks
 ```
 
-- **Core** – Handles file I/O, record construction, and error propagation.
-- **Parsers** – A registry of field‑specific parsers; extensible via the `parsers` option.
-- **StreamEngine** – Implements an async generator that yields `Record` objects while keeping memory usage constant.
-- **Utilities** – Small helpers for logging, charset detection, and safe buffering.
+The ring buffer never allocates: `krr_ringbuf_init` receives caller-owned
+storage and every accessor is NULL-safe. `main` allocates exactly `SIZE` bytes
+once and frees them at exit.
 
-The library is written in TypeScript, compiled to both ESM (`.mjs`) and CJS (`.cjs`) targets, ensuring compatibility across Node.js versions 14+.
+## Tests
 
----
-
-## Testing
-
-```bash
-# Run unit + integration tests
-npm test
-
-# Watch mode (useful during development)
-npm run test:watch
-
-# Code coverage report
-npm run test:coverage
+```sh
+make test    # unit + CLI
+make unit    # ring buffer checks only
+make cli     # binary end-to-end checks only
+make clean
 ```
 
-The test suite uses **Jest** with TypeScript support and includes fixtures for various KRR edge cases (empty lines, malformed records, large files).
+## Limits
 
----
-
-## Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. **Fork** the repository.
-2. **Create a branch** for your feature or bug‑fix:
-   `git checkout -b feature/awesome-feature`
-3. **Write tests** for your changes. The project maintains > 90 % coverage.
-4. **Run the linting and tests** locally:
-   `npm run lint && npm test`
-5. **Commit** with a clear message and **push** to your fork.
-6. **Open a Pull Request** against `main`.
-   Include a description of the problem solved, the approach taken, and any relevant screenshots or benchmark results.
-
-### Code style
-
-- Use **Prettier** formatting (`npm run format`).
-- Follow the **Airbnb TypeScript** style guide (enforced by ESLint).
-- Keep public API surface minimal and well‑documented.
-
-### Reporting issues
-
-- Use the GitHub **Issues** tab.
-- Include the version of `krr-read`, Node.js version, and a minimal reproducible example.
+- Single-threaded, no concurrency.
+- One input file per invocation; there is no glob or multi-file mode.
+- Reads from a path only. `-` is not treated as standard input.
+- Memory use is the ring capacity plus a fixed 512-byte I/O chunk.
+- Intermediate bytes are not persisted anywhere: the ring is the only buffer,
+  and it is drained as soon as it fills.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

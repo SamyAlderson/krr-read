@@ -1,0 +1,8 @@
+krr-read keeps every byte exactly as it arrives.
+No translation, no padding, no trailing newline of its own.
+
+Bytes larger than the ring capacity wrap through it and still come out in
+order. Paragraph ends, tabs (	) and non-ASCII text (héllo, 日本語) are just
+bytes to the ring.
+
+Sequence 0123456789 still reads 0123456789 after a round trip.

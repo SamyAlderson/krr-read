@@ -1,61 +1,45 @@
-# Makefile for krr-read project
+CC ?= cc
+CFLAGS ?= -O2
+CFLAGS += -std=c99 -Wall -Wextra -Werror -pedantic
+CPPFLAGS += -I. -Isrc
 
-# Project configuration
-PROJECT = krr-read
-CFLAGS = -Wall -Werror -std=c99
-LDFLAGS = -Wl,--no-undefined
+BUILD := build
+BIN_DIR := bin
+TARGET := $(BIN_DIR)/krr-read
+OBJS := $(BUILD)/ringbuf.o $(BUILD)/utils.o
+TEST_BIN := $(BUILD)/test_ringbuf
+TEST_OBJS := $(BUILD)/test_ringbuf.o $(BUILD)/ringbuf.o
 
-# Source files
-SRCS = src/main.c src/ringbuf.c src/test_ringbuf.c src/test_main.c src/utils.c
+.PHONY: all test unit cli clean
 
-# Header files
-HDRS = src/ringbuf.h src/utils.h
+all: $(TARGET)
 
-# Test program configuration
-TEST_PROG = test_ringbuf test_main
-TEST_SRCS = src/test_ringbuf.c src/test_main.c
+$(TARGET): $(BUILD)/main.o $(OBJS) | $(BIN_DIR)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(BUILD)/main.o $(OBJS)
 
-# Build targets
-all: ringbuf test_ringbuf test_main
+$(BUILD)/%.o: src/%.c | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-ringbuf: src/ringbuf.o
-	$(CC) $(CFLAGS) -o ringbuf src/ringbuf.o $(LDFLAGS)
+$(BUILD)/main.o: src/main.c src/ringbuf.h src/utils.h config.h | $(BUILD)
+$(BUILD)/ringbuf.o: src/ringbuf.c src/ringbuf.h | $(BUILD)
+$(BUILD)/utils.o: src/utils.c src/utils.h | $(BUILD)
 
-test_ringbuf: test_ringbuf.o src/ringbuf.o
-	$(CC) $(CFLAGS) -o test_ringbuf test_ringbuf.o src/ringbuf.o $(LDFLAGS)
+$(TEST_BIN): $(TEST_OBJS) | $(BUILD)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(TEST_OBJS)
 
-test_main: test_main.o src/ringbuf.o
-	$(CC) $(CFLAGS) -o test_main test_main.o src/ringbuf.o $(LDFLAGS)
+$(BUILD)/test_ringbuf.o: tests/test_ringbuf.c src/ringbuf.h | $(BUILD)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c -o $@ $<
 
-src/ringbuf.o: src/ringbuf.c src/ringbuf.h
-	$(CC) $(CFLAGS) -c src/ringbuf.c
+$(BUILD) $(BIN_DIR):
+	mkdir -p $@
 
-test_ringbuf.o: src/test_ringbuf.c src/ringbuf.h
-	$(CC) $(CFLAGS) -c src/test_ringbuf.c
+test: unit cli
 
-test_main.o: src/test_main.c src/ringbuf.h
-	$(CC) $(CFLAGS) -c src/test_main.c
+unit: $(TEST_BIN)
+	./$(TEST_BIN)
 
-src/utils.o: src/utils.c src/utils.h
-	$(CC) $(CFLAGS) -c src/utils.c
+cli: $(TARGET)
+	sh tests/test_cli.sh
 
-# Clean target
 clean:
-	rm -f *.o ringbuf test_ringbuf test_main
-
-# Test target
-test: all
-	./test_ringbuf
-	./test_main
-
-# Install target
-install:
-	cp ringbuf /usr/bin/
-	cp test_ringbuf /usr/bin/
-	cp test_main /usr/bin/
-
-# Uninstall target
-uninstall:
-	rm -f /usr/bin/ringbuf
-	rm -f /usr/bin/test_ringbuf
-	rm -f /usr/bin/test_main
+	rm -rf $(BUILD) $(BIN_DIR)

@@ -1,50 +1,50 @@
-#include "config.h"
 #include "utils.h"
 
-// Utility function to print an error message
-void print_error(const char *message) {
-    fprintf(stderr, "Error: %s\n", message);
+#include <errno.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+void krr_error(const char *fmt, ...)
+{
+    va_list args;
+
+    fputs("krr-read: ", stderr);
+    if (fmt != NULL) {
+        va_start(args, fmt);
+        vfprintf(stderr, fmt, args);
+        va_end(args);
+    }
+    fputc('\n', stderr);
 }
 
-// Utility function to print a success message
-void print_success(const char *message) {
-    fprintf(stdout, "Success: %s\n", message);
-}
+int krr_parse_size(const char *text, size_t *out)
+{
+    const char *cursor;
+    unsigned long long value;
+    char *end = NULL;
 
-// Utility function to check if a file descriptor is valid
-int is_valid_fd(int fd) {
-    // Check if the file descriptor is within the valid range
-    if (fd < 0 || fd > FD_SETSIZE) {
-        print_error("Invalid file descriptor");
+    if (text == NULL || out == NULL || text[0] == '\0') {
         return -1;
     }
+    /* Reject signs, whitespace and trailing units: only plain digits pass. */
+    for (cursor = text; *cursor != '\0'; cursor++) {
+        if (*cursor < '0' || *cursor > '9') {
+            return -1;
+        }
+    }
+    if (text[0] == '0' && text[1] == '\0') {
+        return -1;
+    }
+    errno = 0;
+    value = strtoull(text, &end, 10);
+    if (errno == ERANGE || end == text || *end != '\0') {
+        return -1;
+    }
+    if (value == 0ull || value > (unsigned long long)SIZE_MAX) {
+        return -1;
+    }
+    *out = (size_t)value;
     return 0;
-}
-
-// Utility function to check if a memory address is valid
-void *is_valid_addr(void *addr) {
-    // Check if the address is NULL
-    if (addr == NULL) {
-        print_error("Invalid memory address");
-        return NULL;
-    }
-    return addr;
-}
-
-// Utility function to clear a buffer
-void clear_buffer(char *buf, size_t size) {
-    // Not proud of this but it works
-    for (size_t i = 0; i < size; i++) {
-        buf[i] = '\0';
-    }
-}
-
-// Utility function to get the maximum of two integers
-int max(int a, int b) {
-    return (a > b) ? a : b;
-}
-
-// Utility function to get the minimum of two integers
-int min(int a, int b) {
-    return (a < b) ? a : b;
 }
